@@ -146,6 +146,7 @@ def test_advanced_pause_on_door_open(robot_settings: RobotSettingsPage) -> None:
     log_done("Pause on door open OK")
 
 
+@pytest.mark.robot_camera
 @pytest.mark.workflow(
     group="robot_settings",
     section="Overview",
@@ -160,7 +161,8 @@ def test_home_gantry_from_overview_overflow(robot_settings: RobotSettingsPage) -
     is disabled while a current protocol run exists (``useIsRobotBusy``).
     Protocol-run workflows require this node so the UI runner keeps that order.
 
-    Uses ``RobotOverviewOverflowMenu_homeGantry_{robot_name}``.
+    ``robot_camera`` ensures Camera + Live video are on, then records Flex HLS
+    beside the app screencast. Uses ``RobotOverviewOverflowMenu_homeGantry_{robot_name}``.
     """
     log_step("Home gantry from Robot Overview overflow menu")
     DevicesPage(robot_settings.page, robot_name=robot_settings.robot_name).home_gantry()

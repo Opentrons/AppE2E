@@ -131,6 +131,13 @@
           <p id="progress-label" class="progress-label">0 / 0</p>
         </div>
         <div id="current-test" class="current-test hidden"></div>
+        <div id="live-robot-camera" class="live-robot-camera hidden" aria-live="polite">
+          <div class="live-robot-camera-head">
+            <h3>Robot camera</h3>
+            <p>Live Flex stream while this test records the app screencast.</p>
+          </div>
+          <video id="live-robot-video" class="live-robot-video" controls muted autoplay playsinline></video>
+        </div>
         <section id="crs-accounts" class="crs-accounts hidden" aria-live="polite">
           <div class="crs-accounts-head">
             <h3>Compliance Ready accounts</h3>
@@ -141,7 +148,7 @@
         </section>
         <div id="empty-progress" class="empty-state">
           <strong>No run in progress</strong>
-          <span>Select tests, then Run. Progress fills the bar; finished tests show video and stack trace.</span>
+          <span>Select tests, then Run. Progress fills the bar; finished tests show app (and robot camera) video plus stack trace.</span>
           <a class="empty-state-link" href="/" data-nav="setup">Select tests</a>
         </div>
         <ol id="results" class="results"></ol>
@@ -153,11 +160,21 @@
           <p class="result-status">Running</p>
           <h3 class="result-title"></h3>
         </div>
-        <video class="result-video hidden" controls playsinline preload="metadata"></video>
+        <div class="result-videos">
+          <figure class="result-video-pane result-video-pane-app hidden">
+            <figcaption>App</figcaption>
+            <video class="result-video result-video-app" controls playsinline preload="metadata"></video>
+          </figure>
+          <figure class="result-video-pane result-video-pane-robot hidden">
+            <figcaption>Robot camera</figcaption>
+            <video class="result-video result-video-robot" controls playsinline preload="metadata"></video>
+          </figure>
+        </div>
         <p class="result-caption hidden"></p>
         <pre class="result-failure hidden"></pre>
       </li>
     </template>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js" defer></script>
     <dialog id="operator-prompt">
       <form id="operator-prompt-form">
         <h2 id="operator-prompt-title">Waiting for input</h2>

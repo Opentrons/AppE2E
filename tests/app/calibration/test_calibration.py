@@ -14,6 +14,8 @@ from automation.app_pages.LPC_Helpers.calibration_helper import CalibrationHelpe
 # (Robot Settings > Advanced > Device Reset: pipette / gripper / module calibration,
 # protocol run history, labware offsets — then wait for the robot to come back).
 # An open protocol run blocks calibrate + deck edits; tests cancel one if present.
+# Robot-moving calibration tests use ``@pytest.mark.robot_camera`` to enable the
+# Flex camera (if needed) and record HLS beside the app screencast.
 
 """
 C44408	HS Calibration
@@ -67,6 +69,7 @@ def test_calibration_overflow_menu(run_local_app: Page, robot_name: str) -> None
     log_done(f"Overflow menus verified for uncalibrated instruments ({robot_name})")
 
 
+@pytest.mark.robot_camera
 @pytest.mark.workflow(
     group="calibration",
     section="Pipette",
@@ -119,6 +122,7 @@ def test_deck_configuration_before_modules(
     log_done(f"Deck ready for module calibration: {labels}")
 
 
+@pytest.mark.robot_camera
 @pytest.mark.workflow(
     group="calibration",
     section="Modules",
@@ -154,6 +158,7 @@ def test_heater_shaker_calibration(run_local_app: Page, robot_name: str) -> None
     log_done(f"{calibration.last_success_message} - {item.label} ({item.serial})")
 
 
+@pytest.mark.robot_camera
 @pytest.mark.workflow(
     group="calibration",
     section="Modules",
@@ -189,6 +194,7 @@ def test_temperature_module_calibration(run_local_app: Page, robot_name: str) ->
     log_done(f"{calibration.last_success_message} - {item.label} ({item.serial})")
 
 
+@pytest.mark.robot_camera
 @pytest.mark.workflow(
     group="calibration",
     section="Modules",

@@ -29,8 +29,11 @@ from automation.app_helpers.reporting import (
     slugify_nodeid,
     start_test_recording,
     stop_test_recording,
+    unique_artifact_path,
     video_embed_html,
+    videos_dir,
 )
+from automation.app_helpers.robot_camera_stream import RobotCameraRecorder
 from automation.app_helpers.robot_connection import RobotConnection, resolve_robot_ip
 from automation.app_helpers.robot_profiles import (
     DEFAULT_HARDWARE_ROBOT_NAME,
@@ -38,7 +41,7 @@ from automation.app_helpers.robot_profiles import (
     get_robot_profile,
 )
 from automation.app_helpers.robot_usb import find_opentrons_usb_port
-from automation.app_helpers.test_progress import log_done, log_step
+from automation.app_helpers.test_progress import emit_event, log_done, log_step
 from automation.app_pages import AppSettingsPage, DevicesPage
 from run_config import is_headed_run
 
@@ -298,6 +301,34 @@ def _record_test_artifacts(request: pytest.FixtureRequest, run_local_app: Page) 
         log_path("Playwright video", artifacts.video_path, kind="video")
 
 
+@pytest.fixture(autouse=True)
+def _record_robot_camera(request: pytest.FixtureRequest) -> Generator[None, None, None]:
+    """When marked ``robot_camera``, record Flex HLS beside the app screencast."""
+    if request.node.get_closest_marker("robot_camera") is None:
+        yield
+        return
+    if not is_headed_run(request.config):
+        yield
+        return
+
+    from automation.app_helpers.test_progress import log_path
+
+    slug = slugify_nodeid(request.node.nodeid)
+    output = unique_artifact_path(videos_dir(), f"{slug}__robot", ".mp4")
+    recorder = RobotCameraRecorder(output, robot_ip=resolve_robot_ip(cli_ip=request.config.getoption("--robot-ip")))
+    hls_url = recorder.start()
+    if hls_url:
+        emit_event({"type": "robot_camera", "action": "start", "hls_url": hls_url, "node_id": request.node.nodeid})
+    try:
+        yield
+    finally:
+        emit_event({"type": "robot_camera", "action": "stop", "node_id": request.node.nodeid})
+        saved = recorder.stop()
+        if saved is not None:
+            request.node.user_properties.append(("robot_video_path", str(saved)))
+            log_path("Robot camera video", saved, kind="video")
+
+
 @pytest.fixture(scope="session")
 def protocol_name() -> str:
     """Default protocol title used by navigation tests."""
@@ -323,6 +354,10 @@ def _artifact_extras(item: pytest.Item) -> list:
         elif name == "video_path":
             report_extras.append(html_extras.html(video_embed_html(relative, path)))
             report_extras.append(html_extras.url(relative, name="Download video"))
+        elif name == "robot_video_path":
+            report_extras.append(html_extras.html("<p><strong>Robot camera</strong></p>"))
+            report_extras.append(html_extras.html(video_embed_html(relative, path)))
+            report_extras.append(html_extras.url(relative, name="Download robot camera video"))
         elif name in _SCREENSHOT_PROPERTY_LABELS:
             label = _SCREENSHOT_PROPERTY_LABELS[name]
             report_extras.append(html_extras.html(f"<p><strong>{label}</strong></p>"))

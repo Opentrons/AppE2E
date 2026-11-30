@@ -122,7 +122,7 @@ def _kind_for(path: Path) -> str:
         return "odd"
     if "/compliance/" in rel:
         return "compliance"
-    if path.name in {"test_ui_runner.py", "test_screencast_recorder.py"}:
+    if path.name in {"test_ui_runner.py", "test_screencast_recorder.py", "test_robot_camera_stream.py"}:
         return "infra"
     return "other"
 

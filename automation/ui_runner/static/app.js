@@ -57,6 +57,8 @@ const elements = {
   progressFill: document.querySelector("#progress-fill"),
   progressLabel: document.querySelector("#progress-label"),
   currentTest: document.querySelector("#current-test"),
+  liveRobotCamera: document.querySelector("#live-robot-camera"),
+  liveRobotVideo: document.querySelector("#live-robot-video"),
   emptyProgress: document.querySelector("#empty-progress"),
   results: document.querySelector("#results"),
   runActiveBanner: document.querySelector("#run-active-banner"),
@@ -828,27 +830,89 @@ function artifactUrl(path) {
   return `/${servedPath.split("/").map(encodeURIComponent).join("/")}`;
 }
 
+function setResultVideoPane(card, paneSelector, videoSelector, path) {
+  const pane = card.querySelector(paneSelector);
+  const video = card.querySelector(videoSelector);
+  if (!pane || !video) return false;
+  const url = path ? artifactUrl(path) : null;
+  if (!url) {
+    video.removeAttribute("src");
+    video.load();
+    pane.classList.add("hidden");
+    return false;
+  }
+  video.src = url;
+  pane.classList.remove("hidden");
+  return true;
+}
+
 function renderResultMedia(nodeId, artifacts = {}, failure = "") {
   const card = nodeId ? ensureResultCard(nodeId) : null;
   if (!card) return;
 
-  const videoPath = artifacts.video_path;
-  const video = card.querySelector(".result-video");
+  const appPath = artifacts.video_path;
+  const robotPath = artifacts.robot_video_path;
   const caption = card.querySelector(".result-caption");
-  const url = videoPath ? artifactUrl(videoPath) : null;
-  if (url) {
-    video.src = url;
-    video.classList.remove("hidden");
-  }
-  if (videoPath && caption) {
-    caption.textContent = videoPath;
-    caption.classList.remove("hidden");
+  const hasApp = setResultVideoPane(card, ".result-video-pane-app", ".result-video-app", appPath);
+  const hasRobot = setResultVideoPane(card, ".result-video-pane-robot", ".result-video-robot", robotPath);
+  if (caption) {
+    const parts = [];
+    if (hasApp && appPath) parts.push(`App: ${appPath}`);
+    if (hasRobot && robotPath) parts.push(`Robot: ${robotPath}`);
+    if (parts.length) {
+      caption.textContent = parts.join(" · ");
+      caption.classList.remove("hidden");
+    } else {
+      caption.textContent = "";
+      caption.classList.add("hidden");
+    }
   }
 
   const block = card.querySelector(".result-failure");
   if (failure) {
     block.textContent = failure;
     block.classList.remove("hidden");
+  }
+}
+
+let liveRobotHls = null;
+
+function stopLiveRobotCamera() {
+  if (liveRobotHls) {
+    liveRobotHls.destroy();
+    liveRobotHls = null;
+  }
+  if (elements.liveRobotVideo) {
+    elements.liveRobotVideo.removeAttribute("src");
+    elements.liveRobotVideo.load();
+  }
+  if (elements.liveRobotCamera) {
+    elements.liveRobotCamera.classList.add("hidden");
+  }
+}
+
+function startLiveRobotCamera(hlsUrl) {
+  if (!elements.liveRobotCamera || !elements.liveRobotVideo || typeof hlsUrl !== "string" || !hlsUrl) {
+    return;
+  }
+  stopLiveRobotCamera();
+  elements.liveRobotCamera.classList.remove("hidden");
+  const video = elements.liveRobotVideo;
+  if (window.Hls && window.Hls.isSupported()) {
+    liveRobotHls = new window.Hls({enableWorker: true, lowLatencyMode: true});
+    liveRobotHls.loadSource(hlsUrl);
+    liveRobotHls.attachMedia(video);
+    liveRobotHls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+      video.play().catch(() => {});
+    });
+    liveRobotHls.on(window.Hls.Events.ERROR, (_event, data) => {
+      if (data?.fatal) stopLiveRobotCamera();
+    });
+    return;
+  }
+  if (video.canPlayType("application/vnd.apple.mpegurl")) {
+    video.src = hlsUrl;
+    video.play().catch(() => {});
   }
 }
 
@@ -859,6 +923,7 @@ function numberOrZero(value) {
 
 function finishRun(summary) {
   closePrompt();
+  stopLiveRobotCamera();
   setRunState("idle");
   elements.currentTest.classList.add("hidden");
   const counts = formatRunCounts();
@@ -994,6 +1059,12 @@ function handleEvent(event) {
     setResultStatus(card, "running");
     elements.currentTest.textContent = testLabel || "Starting test";
     elements.currentTest.classList.remove("hidden");
+  } else if (event.type === "robot_camera") {
+    if (event.action === "start") {
+      startLiveRobotCamera(event.hls_url);
+    } else {
+      stopLiveRobotCamera();
+    }
   } else if (
     event.type === "step_start" ||
     event.type === "step_done" ||
@@ -1002,6 +1073,7 @@ function handleEvent(event) {
   ) {
     // Intentionally ignored — keep the progress panel to bar + finished video/stack.
   } else if (event.type === "test_end") {
+    stopLiveRobotCamera();
     const status = event.status || "completed";
     const test = state.tests.get(event.node_id);
     const testLabel = formatTestLabel(test, shortNodeId(event.node_id));

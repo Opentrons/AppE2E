@@ -161,7 +161,7 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo) -> Gener
         "screenshot_blocker",
     }
     for name, value in item.user_properties:
-        if name not in {"trace_path", "video_path", *screenshot_keys}:
+        if name not in {"trace_path", "video_path", "robot_video_path", *screenshot_keys}:
             continue
         artifact_path = Path(str(value)).resolve()
         try:
