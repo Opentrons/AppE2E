@@ -78,6 +78,13 @@ Protocol Designer / Labware Library suites are **not** in this workspace (see mo
 - Type-annotate public helpers; keep tests independent (no shared mutable state)
 - App tests get `@pytest.mark.dismiss_blockers` by default: on `Locator.click` timeout, snapshot → dismiss blocking toasts → retry once. Opt out with `@pytest.mark.no_dismiss_blockers`.
 
+## Visual witnesses (TestivAI)
+
+- Capture with the `visual_witness` fixture (wraps `testivai_witness`). Pictures show under the video in the UI runner.
+- Slot Spotlight: assert with `spotlight.expect_slot("A1", snapshot="slot-spotlight-a1")` — failures name the MCP call.
+- **On any visual / spotlight failure**, call MCP **`explain_snapshot`** with `{ "name": "<snapshot>" }` (from the error text or witness caption). It returns layered pixel / DOM / style evidence for **your** model — local `@testivai/mcp`, no hosted AI, no API key. Pair with `get_diff` for images. Ask "what changed visually?" and report a **Noise vs. real change** verdict (`noise` | `real change` | `unclear` — why) after a run that wrote `visual-report/`.
+- Project MCP: `.mcp.json` and `.cursor/mcp.json` both register `npx -y @testivai/mcp`.
+
 ### Example
 
 ```python

@@ -22,14 +22,23 @@ from automation.app_pages.base_app.file_manager_page import FileManagerPage
 from automation.app_pages.base_app.labware_page import LabwarePage
 from automation.app_pages.base_app.protocol_overflow_menu import ProtocolOverflowMenu
 from automation.app_pages.base_app.protocol_run_page import ProtocolRunPage
+from automation.app_pages.base_app.protocol_visualization_page import (
+    COLLAR_SPOTLIGHT_PATTERN,
+    TRASH_BIN_LABEL,
+    VACUUM_SPOTLIGHT_CASES,
+    WASTE_CHUTE_LABEL,
+    ProtocolVisualizationPage,
+)
 from automation.app_pages.base_app.protocols_page import ProtocolsPage
 from automation.app_pages.base_app.robot_settings_page import RobotSettingsPage
 from automation.app_pages.base_app.run_history_page import RunHistoryPage
 from automation.app_pages.base_app.run_setup_page import RunSetupPage
+from automation.app_pages.base_app.slot_spotlight_page import SlotSpotlightPage
 
 __all__ = [
     "AppBasePage",
     "AppSettingsPage",
+    "COLLAR_SPOTLIGHT_PATTERN",
     "ChooseRobotToRunProtocolSlideout",
     "DeckConfigurationPage",
     "DeviceCardsPage",
@@ -46,12 +55,17 @@ __all__ = [
     "PlateReaderCard",
     "ProtocolOverflowMenu",
     "ProtocolRunPage",
+    "ProtocolVisualizationPage",
     "ProtocolsPage",
     "RobotSettingsPage",
     "RunHistoryPage",
     "RunSetupPage",
+    "SlotSpotlightPage",
     "TEMPERATURE",
     "THERMOCYCLER",
+    "TRASH_BIN_LABEL",
+    "VACUUM_SPOTLIGHT_CASES",
+    "WASTE_CHUTE_LABEL",
     "TemperatureModuleCard",
     "ThermocyclerCard",
 ]

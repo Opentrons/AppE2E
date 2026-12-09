@@ -44,6 +44,39 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     )
 
 
+@pytest.fixture
+def visual_witness(request: pytest.FixtureRequest, testivai_witness: Any) -> Any:
+    """TestivAI snapshot that also appears under the video in the runner and in the HTML report.
+
+    Usage::
+
+        def test_spotlight(run_local_app, visual_witness):
+            spotlight.expect_slot("A1", snapshot="slot-spotlight-a1")
+            visual_witness(spotlight.page, "slot-spotlight-a1", slot="A1",
+                           caption="Slot Spotlight is showing deck slot A1")
+
+    ``name`` is the TestivAI baseline key; ``caption`` is the result line under the picture.
+
+    On failure, AssertionErrors and the runner failure block tell the agent to call
+    MCP ``explain_snapshot`` with that name — local evidence for your model, no API key.
+    """
+    from automation.app_helpers.visual_witness import capture_witness
+
+    def _capture(page: Any, name: str, *, caption: str | None = None, slot: str | None = None, **kwargs: Any) -> Any:
+        return capture_witness(
+            request.node.user_properties,
+            request.node.nodeid,
+            testivai_witness,
+            page,
+            name,
+            caption=caption,
+            slot=slot,
+            **kwargs,
+        )
+
+    return _capture
+
+
 def _pause_on_failure_enabled(config: Config) -> bool:
     """Headed CLI pauses for Inspector; ``make test-ui`` sets E2E_NO_PAUSE=1 to continue."""
     import os

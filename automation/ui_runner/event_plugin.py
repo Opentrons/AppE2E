@@ -11,8 +11,15 @@ from typing import Any, Generator
 import pytest
 
 from automation.app_helpers.test_progress import SLOW_TEST_THRESHOLD_S, set_event_sink
+from automation.app_helpers.visual_witness import (
+    load_verdicts,
+    parse_witnesses,
+    snapshot_names,
+    with_explain_hint,
+)
 
 _active_writer: EventWriter | None = None
+_session_started_at: float | None = None
 
 
 class EventWriter:
@@ -78,6 +85,8 @@ def pytest_unconfigure(config: pytest.Config) -> None:
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:
+    global _session_started_at
+    _session_started_at = time.time()
     writer = _writer(session.config)
     if writer:
         writer.emit({"type": "session_start"})
@@ -128,6 +137,19 @@ def pytest_runtest_logstart(nodeid: str, location: tuple[str, int, str]) -> None
         )
 
 
+def _witness_payload(item: pytest.Item, root: Path) -> list[dict[str, Any]]:
+    """Visual witnesses captured by the test, with repo-relative picture paths."""
+    witnesses: list[dict[str, Any]] = []
+    for record in parse_witnesses(item.user_properties):
+        picture = Path(str(record["path"])).resolve()
+        try:
+            record = {**record, "path": picture.relative_to(root).as_posix()}
+        except ValueError:
+            continue
+        witnesses.append(record)
+    return witnesses
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo) -> Generator[None, Any, None]:
     del call
@@ -169,6 +191,10 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo) -> Gener
         except ValueError:
             continue
     duration = sum(float(phase.duration) for phase in phases)
+    witnesses = _witness_payload(item, root)
+    # Failures with captures: tell the runner / agent how to call explain_snapshot.
+    if failure and witnesses:
+        failure = with_explain_hint(failure, snapshots=snapshot_names(item.user_properties))
     payload: dict[str, object] = {
         "type": "test_end",
         "node_id": item.nodeid,
@@ -177,6 +203,8 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo) -> Gener
         "slow": duration > SLOW_TEST_THRESHOLD_S,
         "artifacts": artifacts,
     }
+    if witnesses:
+        payload["witnesses"] = witnesses
     if failure:
         payload["failure"] = failure
     writer.emit(payload)
@@ -185,7 +213,13 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo) -> Gener
     writer.set_current_test(None)
 
 
+@pytest.hookimpl(trylast=True)
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
+    # trylast: TestivAI's own session hook runs `testivai report` (writes results.json)
+    # first, so the verdicts below describe this run's comparison.
     writer = _writer(session.config)
     if writer:
+        verdicts = load_verdicts(Path.cwd(), since=_session_started_at)
+        if verdicts:
+            writer.emit({"type": "witness_verdicts", "verdicts": verdicts})
         writer.emit({"type": "session_end", "exit_status": exitstatus})
