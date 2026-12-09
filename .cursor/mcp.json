@@ -9,6 +9,10 @@
         "--screenshot-dir",
         "/Users/alexcopperman/Downloads/Opentrons_General/opentrons-app-e2e/artifacts/mcp-screenshots"
       ]
+    },
+    "testivai": {
+      "command": "npx",
+      "args": ["-y", "@testivai/mcp", "--root", "."]
     }
   }
 }

@@ -8,6 +8,7 @@ const DEFAULT_TABS = [
   {id: "app_crs", label: "APP CRS"},
   {id: "odd", label: "ODD"},
   {id: "odd_crs", label: "ODD CRS"},
+  {id: "protocol_visualization", label: "VIZ"},
 ];
 
 const state = {
@@ -828,6 +829,74 @@ function artifactUrl(path) {
   return `/${servedPath.split("/").map(encodeURIComponent).join("/")}`;
 }
 
+// Visual snapshots (TestivAI witnesses) render as a gallery below the video:
+// picture + the result line (e.g. "Slot Spotlight is showing deck slot A1").
+function addWitness(nodeId, witness) {
+  const card = nodeId ? ensureResultCard(nodeId) : null;
+  const url = witness ? artifactUrl(witness.path) : null;
+  if (!card || !url) return;
+
+  const gallery = card.querySelector(".result-witnesses");
+  if ([...gallery.children].some((entry) => entry.dataset.src === url)) return;
+
+  const item = document.createElement("li");
+  item.className = "result-witness";
+  item.dataset.src = url;
+  if (witness.slot) item.dataset.slot = witness.slot;
+  if (witness.name) item.dataset.name = witness.name;
+
+  const link = document.createElement("a");
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener";
+  const image = document.createElement("img");
+  image.src = url;
+  image.loading = "lazy";
+  image.alt = witness.caption || witness.name || "Visual snapshot";
+  link.append(image);
+
+  // Under each picture: deck slot on its own line, the caption, then the
+  // TestivAI result (filled in at session end by witness_verdicts).
+  const children = [link];
+  if (witness.slot) {
+    const slot = document.createElement("p");
+    slot.className = "result-witness-slot";
+    slot.textContent = witness.slot;
+    children.push(slot);
+  }
+  const caption = document.createElement("p");
+  caption.className = "result-witness-caption";
+  caption.textContent = witness.caption || witness.name || "";
+  const verdict = document.createElement("p");
+  verdict.className = "result-witness-verdict";
+  verdict.dataset.verdict = "pending";
+  verdict.textContent = "Pending comparison";
+  children.push(caption, verdict);
+
+  item.append(...children);
+  gallery.append(item);
+  gallery.classList.remove("hidden");
+}
+
+// Noise vs. real change verdicts (witness_verdicts event, keyed by snapshot name).
+function verdictKind(text) {
+  if (text.startsWith("Noise")) return "noise";
+  if (text.startsWith("Real change")) return "real";
+  if (text.startsWith("No change")) return "pass";
+  if (text.startsWith("New")) return "new";
+  return "unclear";
+}
+
+function applyWitnessVerdicts(verdicts) {
+  for (const item of document.querySelectorAll(".result-witness")) {
+    const text = verdicts[item.dataset.name];
+    const verdict = item.querySelector(".result-witness-verdict");
+    if (!text || !verdict) continue;
+    verdict.textContent = text;
+    verdict.dataset.verdict = verdictKind(text);
+  }
+}
+
 function renderResultMedia(nodeId, artifacts = {}, failure = "") {
   const card = nodeId ? ensureResultCard(nodeId) : null;
   if (!card) return;
@@ -849,6 +918,21 @@ function renderResultMedia(nodeId, artifacts = {}, failure = "") {
   if (failure) {
     block.textContent = failure;
     block.classList.remove("hidden");
+  }
+  // Failures already include the explain_snapshot tip from event_plugin; also
+  // stamp a short tip under the witness gallery when captures exist.
+  const tip = card.querySelector(".result-explain-tip");
+  if (tip) {
+    const names = [...card.querySelectorAll(".result-witness")]
+      .map((entry) => entry.dataset.name)
+      .filter(Boolean);
+    if (names.length) {
+      const snapshots = names.join(" ");
+      tip.textContent =
+        `Review visual diff: make visual-review SNAPSHOTS="${snapshots}" ` +
+        "(or make visual-open for HTML report, make visual-approve to update baselines; MCP: explain_snapshot).";
+      tip.classList.remove("hidden");
+    }
   }
 }
 
@@ -994,6 +1078,10 @@ function handleEvent(event) {
     setResultStatus(card, "running");
     elements.currentTest.textContent = testLabel || "Starting test";
     elements.currentTest.classList.remove("hidden");
+  } else if (event.type === "witness") {
+    addWitness(event.node_id, event);
+  } else if (event.type === "witness_verdicts") {
+    applyWitnessVerdicts(event.verdicts || {});
   } else if (
     event.type === "step_start" ||
     event.type === "step_done" ||
@@ -1016,6 +1104,7 @@ function handleEvent(event) {
       delete card.dataset.slow;
     }
     renderResultMedia(event.node_id, event.artifacts || {}, event.failure || "");
+    for (const witness of event.witnesses || []) addWitness(event.node_id, witness);
     if (status === "passed" || status === "failed" || status === "skipped") {
       state.runCounts[status] += 1;
     }

@@ -16,6 +16,7 @@ PYTEST_HEADED := $(if $(HEADED),HEADED=1,)
 	test-app-device-cards test-app-device-cards-headed \
 	test-app-robot-settings test-app-robot-settings-headed \
 	test-app-calibration test-app-calibration-headed \
+	test-app-protocol-visualization test-app-protocol-visualization-headed \
 	test-app-admin-headed run_abr_2_and_4 \
 	ui test-ui catalog \
 	test-odd test-odd-headed \
@@ -93,6 +94,18 @@ test-app-headed:
 ui test-ui:
 	uv run python -m automation.ui_runner.server
 
+# Print local TestivAI Noise vs. real change verdicts (pass SNAPSHOTS="deck-map ...").
+visual-review:
+	uv run python -m automation.app_helpers.visual_witness $(SNAPSHOTS)
+
+# Open visual-report/index.html in the browser (pass SNAPSHOTS="..." to filter CLI output).
+visual-open:
+	uv run python -m automation.app_helpers.visual_witness --open $(SNAPSHOTS)
+
+# Approve TestivAI baselines (all by default, or pass SNAPSHOTS="deck-map ...").
+visual-approve:
+	uv run python -m automation.app_helpers.visual_witness --approve $(SNAPSHOTS)
+
 # Refresh the static browse page from live tests + testing_workflows.md.
 catalog:
 	uv run python scripts/generate_test_catalog.py
@@ -129,6 +142,16 @@ test-app-calibration-headed:
 		TEST_PATH=tests/app/calibration/ \
 		HEADED_ENV="HEADED=1" \
 		PYTEST_ARGS="-s $(PYTEST_ARGS)"
+
+# Protocol visualization (timeline / deck spotlight). Default protocol:
+# VACUUM_PROTOCOL_NAME="Vacuum Module Full API Demo (Colored Liquids)"
+test-app-protocol-visualization:
+	@$(MAKE) --no-print-directory _pytest-app \
+		TEST_PATH=tests/app/protocol_visualization/ HEADED_ENV="$(PYTEST_HEADED)"
+
+test-app-protocol-visualization-headed:
+	@$(MAKE) --no-print-directory _pytest-app \
+		TEST_PATH=tests/app/protocol_visualization/ HEADED_ENV="HEADED=1"
 
 # CRS logged-in set only. Existing tests/app/ targets stay logged out.
 # Example: make test-app-admin-headed PYTEST_ARGS="-k test_robot_detail_from_devices_list"

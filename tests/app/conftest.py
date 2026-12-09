@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import os
 import subprocess
 from collections.abc import Generator
@@ -39,6 +40,11 @@ from automation.app_helpers.robot_profiles import (
 )
 from automation.app_helpers.robot_usb import find_opentrons_usb_port
 from automation.app_helpers.test_progress import log_done, log_step
+from automation.app_helpers.visual_witness import (
+    explain_snapshot_hint,
+    parse_witnesses,
+    snapshot_names,
+)
 from automation.app_pages import AppSettingsPage, DevicesPage
 from run_config import is_headed_run
 
@@ -327,6 +333,20 @@ def _artifact_extras(item: pytest.Item) -> list:
             label = _SCREENSHOT_PROPERTY_LABELS[name]
             report_extras.append(html_extras.html(f"<p><strong>{label}</strong></p>"))
             report_extras.append(html_extras.image(relative))
+    names = snapshot_names(item.user_properties)
+    for record in parse_witnesses(item.user_properties):
+        picture = Path(str(record["path"]))
+        if picture.exists():
+            report_extras.append(html_extras.html(f"<p><strong>{html.escape(str(record['caption']))}</strong></p>"))
+            report_extras.append(html_extras.image(path_relative_to_report(picture)))
+    if names:
+        report_extras.append(
+            html_extras.html(
+                "<p><em>"
+                + html.escape(explain_snapshot_hint(snapshots=names))
+                + "</em></p>"
+            )
+        )
     return report_extras
 
 

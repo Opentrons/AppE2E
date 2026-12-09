@@ -1,12 +1,13 @@
 """Workflow grouping and default metadata for the selectable E2E catalog.
 
 Tabs in ``make ui`` (APP is home):
-  APP → APP CRS → ODD → ODD CRS
+  APP → APP CRS → ODD → ODD CRS → VIZ
 
 APP CRS shows Compliance Ready setup plus the same app workflow groups as APP,
 backed by ``tests/compliance/admin_walk/crs_app/`` mirrors that run logged in as
-Admin (``crs_login``). Within each tab, group order follows ``TEST_FLOWS_APP.md``
-/ ``TEST_FLOWS_ODD.md``.
+Admin (``crs_login``). VIZ holds protocol visualization / Slot Spotlight flows
+so they stay out of the main APP catalog. Within each tab, group order follows
+``TEST_FLOWS_APP.md`` / ``TEST_FLOWS_ODD.md``.
 """
 
 from __future__ import annotations
@@ -14,13 +15,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-CatalogTab = Literal["app", "app_crs", "odd", "odd_crs"]
+CatalogTab = Literal["app", "app_crs", "odd", "odd_crs", "protocol_visualization"]
 
 CATALOG_TABS: tuple[tuple[CatalogTab, str], ...] = (
     ("app", "APP"),
     ("app_crs", "APP CRS"),
     ("odd", "ODD"),
     ("odd_crs", "ODD CRS"),
+    ("protocol_visualization", "VIZ"),
 )
 
 
@@ -55,6 +57,8 @@ WORKFLOW_GROUPS = (
     WorkflowGroup("odd_instruments", "ODD instruments", 40, "odd"),
     WorkflowGroup("odd_device_reset", "ODD device reset", 50, "odd"),
     WorkflowGroup("odd_update", "ODD update", 60, "odd"),
+    # VIZ — protocol visualization / Slot Spotlight (own tab, not under APP)
+    WorkflowGroup("protocol_visualization", "Protocol visualization", 10, "protocol_visualization"),
 )
 
 GROUP_BY_ID = {group.id: group for group in WORKFLOW_GROUPS}

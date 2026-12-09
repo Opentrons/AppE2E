@@ -56,6 +56,24 @@ def _catalog(tmp_path: Path) -> WorkflowCatalog:
     return catalog
 
 
+def test_make_ui_catalog_collection_succeeds() -> None:
+    """``make ui`` must collect a valid workflow manifest (unknown groups/marks fail here)."""
+    catalog = WorkflowCatalog(ROOT)
+    payload = asyncio.run(catalog.load(refresh=True))
+    assert payload["tabs"], "catalog tabs missing"
+    assert payload["groups"], "catalog groups missing"
+    assert payload["tests"], "catalog tests missing"
+    group_ids = {group["id"] for group in payload["groups"]}
+    for test in payload["tests"]:
+        assert test["group"] in group_ids, f"{test['node_id']}: unknown workflow group {test['group']!r}"
+    tab_ids = {tab["id"] for tab in payload["tabs"]}
+    assert "protocol_visualization" in tab_ids
+    assert "protocol_visualization" in group_ids
+    viz_tests = [test for test in payload["tests"] if test["group"] == "protocol_visualization"]
+    assert viz_tests
+    assert all(test["tab"] == "protocol_visualization" for test in viz_tests)
+
+
 def test_catalog_resolves_prerequisite_once(tmp_path: Path) -> None:
     resolved = asyncio.run(
         _catalog(tmp_path).resolve(

@@ -141,7 +141,7 @@
         </section>
         <div id="empty-progress" class="empty-state">
           <strong>No run in progress</strong>
-          <span>Select tests, then Run. Progress fills the bar; finished tests show video and stack trace.</span>
+          <span>Select tests, then Run. Progress fills the bar; finished tests show video, visual witnesses, and stack trace. Visual diffs: ask the agent to call MCP explain_snapshot (local evidence, no API key).</span>
           <a class="empty-state-link" href="/" data-nav="setup">Select tests</a>
         </div>
         <ol id="results" class="results"></ol>
@@ -155,6 +155,8 @@
         </div>
         <video class="result-video hidden" controls playsinline preload="metadata"></video>
         <p class="result-caption hidden"></p>
+        <ul class="result-witnesses hidden" aria-label="Visual snapshots"></ul>
+        <p class="result-explain-tip hidden"></p>
         <pre class="result-failure hidden"></pre>
       </li>
     </template>

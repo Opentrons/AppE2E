@@ -45,3 +45,7 @@ Thumbs.db
 
 .env*
 !.env.example
+
+# TestivAI: commit .testivai/baselines and config.json; ignore per-run captures and the generated report
+.testivai/temp/
+visual-report/
