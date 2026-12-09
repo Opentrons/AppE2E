@@ -94,6 +94,18 @@ test-app-headed:
 ui test-ui:
 	uv run python -m automation.ui_runner.server
 
+# Print local TestivAI Noise vs. real change verdicts (pass SNAPSHOTS="deck-map ...").
+visual-review:
+	uv run python -m automation.app_helpers.visual_witness $(SNAPSHOTS)
+
+# Open visual-report/index.html in the browser (pass SNAPSHOTS="..." to filter CLI output).
+visual-open:
+	uv run python -m automation.app_helpers.visual_witness --open $(SNAPSHOTS)
+
+# Approve TestivAI baselines (all by default, or pass SNAPSHOTS="deck-map ...").
+visual-approve:
+	uv run python -m automation.app_helpers.visual_witness --approve $(SNAPSHOTS)
+
 # Refresh the static browse page from live tests + testing_workflows.md.
 catalog:
 	uv run python scripts/generate_test_catalog.py

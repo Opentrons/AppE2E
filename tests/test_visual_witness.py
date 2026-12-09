@@ -283,3 +283,32 @@ def test_load_verdicts_reads_current_report_and_ignores_stale(tmp_path: Path) ->
     # A report written before this session started is ignored.
     assert visual_witness.load_verdicts(tmp_path, since=results.stat().st_mtime + 60) == {}
     assert visual_witness.load_verdicts(tmp_path / "missing") == {}
+
+
+def test_format_review_prints_verdicts_and_exit_code(tmp_path: Path) -> None:
+    report = tmp_path / "visual-report"
+    report.mkdir()
+    (report / "results.json").write_text(
+        json.dumps(
+            {
+                "snapshots": [
+                    {"name": "deck-map", "status": "passed", "diffPercent": 0},
+                    {
+                        "name": "slot-spotlight-c2",
+                        "status": "changed",
+                        "diffPercent": 1.25,
+                        "dom": {"changed": True},
+                    },
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    text, code = visual_witness.format_review(tmp_path, ["deck-map"])
+    assert code == 0
+    assert "deck-map: No change" in text
+
+    text_all, code_all = visual_witness.format_review(tmp_path)
+    assert code_all == 1
+    assert "slot-spotlight-c2: Real change: DOM changed (1.25%)" in text_all
+    assert "npx --yes @testivai/witness approve --all" in text_all

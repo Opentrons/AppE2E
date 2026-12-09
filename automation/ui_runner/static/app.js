@@ -927,11 +927,10 @@ function renderResultMedia(nodeId, artifacts = {}, failure = "") {
       .map((entry) => entry.dataset.name)
       .filter(Boolean);
     if (names.length) {
-      const listed = names.map((name) => `{ "name": "${name}" }`).join(", ");
+      const snapshots = names.join(" ");
       tip.textContent =
-        `Visual evidence: MCP explain_snapshot (${listed}) — local layered pixel/DOM/style ` +
-        "evidence for your agent. No hosted AI, no API key. Pair with get_diff for images. " +
-        "Ask: what changed visually, and give a Noise vs. real change verdict (noise | real change | unclear).";
+        `Review visual diff: make visual-review SNAPSHOTS="${snapshots}" ` +
+        "(or make visual-open for HTML report, make visual-approve to update baselines; MCP: explain_snapshot).";
       tip.classList.remove("hidden");
     }
   }
