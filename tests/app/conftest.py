@@ -220,10 +220,14 @@ def robot_name(request: pytest.FixtureRequest, robot_profile: RobotProfile | Non
 @pytest.fixture(scope="session")
 def app_version(electron_page: Page) -> Version:
     """Desktop app software version from App Settings → General (session-scoped)."""
+    from automation.app_helpers.timing_benchmark import set_timing_app_release
+
     settings = AppSettingsPage(electron_page)
     log_step("Read App Software Version from App Settings")
     raw = settings.read_app_software_version()
     version = parse_app_version(raw)
+    # Prefer the UI string for golden timing metadata (keeps pre-release tags).
+    set_timing_app_release(raw.strip() or str(version))
     log_done(f"App software version: {raw!r} → {version}")
     # Leave later fixtures on Devices landing rather than stuck in Settings.
     navigate_to(electron_page, "Devices", DevicesPage.DEVICES_LANDING_URL)

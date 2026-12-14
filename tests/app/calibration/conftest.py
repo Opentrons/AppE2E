@@ -4,20 +4,12 @@ from __future__ import annotations
 
 import os
 import sys
-import time
-from collections.abc import Generator
-from typing import Any
 
 import pytest
 
 from automation.app_helpers.test_progress import (
-    begin_test_timing,
-    clear_test_timing_context,
-    finish_test_timing,
-    format_elapsed,
     make_suite_logstart,
     print_timing_table,
-    reset_timing_report,
     safe_print,
 )
 
@@ -80,22 +72,7 @@ def _confirm_flex_setup(*, request: pytest.FixtureRequest) -> None:
 @pytest.fixture(scope="session", autouse=True)
 def confirm_flex_setup(request: pytest.FixtureRequest) -> None:
     """CLI gate once per calibration session: have you set up your Flex?"""
-    reset_timing_report()
     _confirm_flex_setup(request=request)
-
-
-@pytest.hookimpl(hookwrapper=True)
-def pytest_runtest_call(item: pytest.Item) -> Generator[None, Any, None]:
-    """Collect per-test wall time and associate step timings with the test case."""
-    begin_test_timing(item.name)
-    started = time.perf_counter()
-    outcome = yield
-    wall_seconds = time.perf_counter() - started
-    failed = outcome.excinfo is not None
-    status = "failed" if failed else "passed"
-    finish_test_timing(wall_seconds=wall_seconds, status=status)
-    clear_test_timing_context()
-    safe_print(f"  [time] {item.name} {status} in {format_elapsed(wall_seconds)}")
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:

@@ -60,10 +60,11 @@ class TestTiming:
     steps: list[TimingStep] = field(default_factory=list)
     wall_seconds: float | None = None
     status: str = "passed"
+    nodeid: str = ""
 
 
 _tests: list[TestTiming] = []
-_tests_by_name: dict[str, TestTiming] = {}
+_tests_by_key: dict[str, TestTiming] = {}
 
 
 def set_event_sink(sink: Callable[[dict[str, object]], None] | None) -> None:
@@ -85,22 +86,28 @@ def emit_event(event: dict[str, object]) -> None:
 def _current_record() -> TestTiming | None:
     if _current_test is None:
         return None
-    record = _tests_by_name.get(_current_test)
+    record = _tests_by_key.get(_current_test)
     if record is None:
-        record = TestTiming(name=_current_test)
-        _tests_by_name[_current_test] = record
+        record = TestTiming(name=_current_test, nodeid=_current_test)
+        _tests_by_key[_current_test] = record
         _tests.append(record)
     return record
 
 
-def begin_test_timing(test_name: str) -> None:
+def begin_test_timing(test_name: str, *, nodeid: str | None = None) -> None:
     """Start collecting timings for a test case (call from pytest hooks)."""
     global _current_test
-    _current_test = test_name
-    if test_name not in _tests_by_name:
-        record = TestTiming(name=test_name)
-        _tests_by_name[test_name] = record
+    key = nodeid or test_name
+    _current_test = key
+    if key not in _tests_by_key:
+        record = TestTiming(name=test_name, nodeid=key)
+        _tests_by_key[key] = record
         _tests.append(record)
+    else:
+        record = _tests_by_key[key]
+        record.name = test_name
+        if nodeid:
+            record.nodeid = nodeid
 
 
 def finish_test_timing(*, wall_seconds: float, status: str = "passed") -> None:
@@ -112,10 +119,35 @@ def finish_test_timing(*, wall_seconds: float, status: str = "passed") -> None:
     record.status = status
 
 
+def set_test_wall_timing(
+    nodeid: str,
+    *,
+    wall_seconds: float,
+    status: str = "passed",
+    name: str | None = None,
+) -> None:
+    """Set/overwrite wall time for a test by node id (full setup+call+teardown)."""
+    record = _tests_by_key.get(nodeid)
+    if record is None:
+        display = name or nodeid.rsplit("::", 1)[-1]
+        record = TestTiming(name=display, nodeid=nodeid)
+        _tests_by_key[nodeid] = record
+        _tests.append(record)
+    elif name:
+        record.name = name
+    record.wall_seconds = wall_seconds
+    record.status = status
+
+
 def clear_test_timing_context() -> None:
     """Clear the active test name after a test finishes."""
     global _current_test
     _current_test = None
+
+
+def get_test_timings() -> list[TestTiming]:
+    """Return a copy of collected test timings for this session."""
+    return list(_tests)
 
 
 def begin_timing_step(label: str, *, depth: int = 1) -> int | None:
@@ -151,7 +183,7 @@ def reset_timing_report() -> None:
     """Clear collected timings (useful between sessions or in tests)."""
     global _current_test, _step_started_at, _timed_call_depth
     _tests.clear()
-    _tests_by_name.clear()
+    _tests_by_key.clear()
     _current_test = None
     _step_started_at = None
     _timed_call_depth = 0

@@ -1009,7 +1009,16 @@ function handleEvent(event) {
     const durationSec = numberOrZero(event.duration);
     const duration = `${durationSec.toFixed(1)}s`;
     const slow = Boolean(event.slow) || durationSec > 300;
-    setResultStatus(card, status, slow ? `${duration} · slow (>300s)` : duration);
+    const vsGolden = typeof event.vs_golden === "string" ? event.vs_golden.trim() : "";
+    const parts = [duration];
+    if (vsGolden) parts.push(vsGolden);
+    if (slow) parts.push("slow (>300s)");
+    setResultStatus(card, status, parts.join(" · "));
+    if (vsGolden) {
+      card.dataset.vsGolden = vsGolden;
+    } else {
+      delete card.dataset.vsGolden;
+    }
     if (slow) {
       card.dataset.slow = "true";
     } else {

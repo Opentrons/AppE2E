@@ -10,8 +10,16 @@ from _pytest.config import Config
 from _pytest.nodes import Item
 from _pytest.python import Function
 
-from automation.app_helpers.reporting import ensure_test_results_dir, report_html_path
-from automation.app_helpers.test_progress import SLOW_TEST_THRESHOLD_S, safe_print
+from automation.app_helpers.reporting import ensure_test_results_dir, report_html_path, results_run_dir
+from automation.app_helpers.test_progress import (
+    SLOW_TEST_THRESHOLD_S,
+    begin_test_timing,
+    clear_test_timing_context,
+    reset_timing_report,
+    safe_print,
+    set_test_wall_timing,
+)
+from automation.app_helpers.timing_benchmark import finalize_timing_benchmark, set_timing_app_release
 from utility import _pause_for_debugging, troubleshoot_and_pause
 
 
@@ -42,6 +50,12 @@ def pytest_addoption(parser: pytest.Parser) -> None:
             "Overrides --robot-name when set."
         ),
     )
+    parser.addoption(
+        "--timing-suite",
+        action="store",
+        default="app",
+        help="Name for golden/last timing files under .timings/ (default: app).",
+    )
 
 
 def _pause_on_failure_enabled(config: Config) -> bool:
@@ -63,9 +77,35 @@ def pytest_collection_modifyitems(config: Config, items: list[Item]) -> None:
                 item.obj = troubleshoot_and_pause(item.obj)
 
 
+def pytest_configure(config: Any) -> None:
+    """Create today's test-results day folder and point the HTML report there."""
+    from run_config import is_headed_run, publish_playwright_headless_mode
+
+    publish_playwright_headless_mode(headless=not is_headed_run(config))
+    day_dir = ensure_test_results_dir()
+    config.option.htmlpath = str(report_html_path())
+    output = getattr(config.option, "output", None)
+    if output is None or str(output).startswith("test-results"):
+        config.option.output = str(day_dir / "pw-artifacts")
+
+
+def pytest_sessionstart(session: pytest.Session) -> None:
+    """Ensure artifacts directory exists before tests begin."""
+    del session
+    reset_timing_report()
+    set_timing_app_release(None)
+    ensure_test_results_dir()
+
+
+def pytest_runtest_logstart(nodeid: str, location: tuple[str, int, str]) -> None:
+    """Start step timing context as soon as pytest begins a test item."""
+    del location
+    begin_test_timing(nodeid.rsplit("::", 1)[-1], nodeid=nodeid)
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item: Item, call: pytest.CallInfo) -> Generator[None, Any, None]:
-    """Pause on fixture setup failure; mark call bodies that exceed the slow threshold."""
+    """Pause on fixture setup failure; mark slow tests; record full wall time (UI-aligned)."""
     outcome = yield
     report = outcome.get_result()
     if report.failed and call.when == "setup" and _pause_on_failure_enabled(item.config):
@@ -81,25 +121,38 @@ def pytest_runtest_makereport(item: Item, call: pytest.CallInfo) -> Generator[No
             f"(threshold {SLOW_TEST_THRESHOLD_S:.0f}s; hard timeout 500s)"
         )
 
-
-def pytest_configure(config: Any) -> None:
-    """Create today's test-results day folder and point the HTML report there."""
-    from run_config import is_headed_run, publish_playwright_headless_mode
-
-    publish_playwright_headless_mode(headless=not is_headed_run(config))
-    day_dir = ensure_test_results_dir()
-    config.option.htmlpath = str(report_html_path())
-    output = getattr(config.option, "output", None)
-    if output is None or str(output).startswith("test-results"):
-        config.option.output = str(day_dir / "pw-artifacts")
-
-
-def pytest_sessionstart(session: pytest.Session) -> None:
-    """Ensure artifacts directory exists before tests begin."""
-    ensure_test_results_dir()
+    # Same wall clock the UI runner shows: setup + call + teardown.
+    reports = getattr(item, "_timing_phase_reports", {})
+    reports[report.when] = report
+    setattr(item, "_timing_phase_reports", reports)
+    if report.when != "teardown":
+        return
+    phases = list(reports.values())
+    wall_seconds = sum(float(phase.duration) for phase in phases)
+    if any(phase.failed for phase in phases):
+        status = "failed"
+    elif any(phase.skipped for phase in phases):
+        status = "skipped"
+    else:
+        status = "passed"
+    set_test_wall_timing(
+        item.nodeid,
+        wall_seconds=wall_seconds,
+        status=status,
+        name=item.name,
+    )
+    clear_test_timing_context()
 
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
-    """Guarantee artifacts directory exists before report generation."""
+    """Guarantee artifacts directory exists; save timings and print vs golden (info only)."""
+    del exitstatus
     ensure_test_results_dir()
+    suite = str(session.config.getoption("--timing-suite", default="app") or "app")
+    run_dir = results_run_dir()
+    finalize_timing_benchmark(
+        suite=suite,
+        source_run=run_dir.as_posix(),
+        results_timings_path=run_dir / "timings.json",
+    )

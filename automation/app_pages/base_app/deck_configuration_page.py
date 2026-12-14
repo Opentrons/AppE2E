@@ -79,6 +79,11 @@ class DeckConfigurationPage(AppBasePage):
         devices = DevicesPage(self.page, robot_name=self.robot_name)
         devices.open_deck_configuration(use_tabs=True)
         expect(self.page).to_have_url(devices.robot_deck_configuration_url)
+        # Wait for DeckConfigurator SVG/buttons to finish loading before inspecting slots.
+        expect(self.page.get_by_text("Deck hardware", exact=False).first).to_be_visible(timeout=15_000)
+        expect(
+            self.page.locator("svg button, svg [data-testid]").first
+        ).to_be_visible(timeout=15_000)
 
     def slot(self, slot_id: str) -> Locator:
         if slot_id not in self.SLOT_IDS:
@@ -299,6 +304,9 @@ class DeckConfigurationPage(AppBasePage):
             if self.module_button("Stacker").count() >= 2:
                 break
             if not self._slot_is_empty(column_id):
+                # Calibration / prior runs may leave Stage on C4/D4; clear it so a stacker fits.
+                self._clear_stage_from_expansion_column(column_id)
+            if not self._slot_is_empty(column_id):
                 continue
             before = self.module_button("Stacker").count()
             self.add_stacker_to_column(column_id)
@@ -350,6 +358,23 @@ class DeckConfigurationPage(AppBasePage):
     def _slot_is_empty(self, slot_id: str) -> bool:
         slot = self.slot(slot_id)
         return slot.count() > 0 and slot.first.is_visible()
+
+    def _clear_stage_from_expansion_column(self, column_id: str) -> None:
+        """Remove Stage fixtures until ``column_id``'s empty control is visible again.
+
+        Stage buttons are not slot-addressable via test id, so remove Stages one at a time
+        until the target ``fake*4`` control reappears. If the column stays occupied (already a
+        Stacker, etc.), leave it — the caller skips that column. ``ensure_staging_area_a4``
+        restores A4 if its Stage was removed while freeing C4/D4.
+        """
+        if self._slot_is_empty(column_id):
+            return
+        for _ in range(self.module_button("Stage").count()):
+            if self._slot_is_empty(column_id):
+                return
+            if not self._label_visible("Stage"):
+                return
+            self.remove_module_by_label("Stage")
 
     def _clear_slot(self, slot_id: str) -> None:
         """Remove a fixture that is occupying ``slot_id`` instead of the standard module.

@@ -169,6 +169,9 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo) -> Gener
         except ValueError:
             continue
     duration = sum(float(phase.duration) for phase in phases)
+    suite = str(item.config.getoption("--timing-suite", default="app") or "app")
+    from automation.app_helpers.timing_benchmark import golden_compare_fields
+
     payload: dict[str, object] = {
         "type": "test_end",
         "node_id": item.nodeid,
@@ -176,6 +179,7 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo) -> Gener
         "duration": duration,
         "slow": duration > SLOW_TEST_THRESHOLD_S,
         "artifacts": artifacts,
+        **golden_compare_fields(item.nodeid, duration, suite=suite),
     }
     if failure:
         payload["failure"] = failure

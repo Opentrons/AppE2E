@@ -86,6 +86,9 @@ class OddDeckConfigurationPage(OddShell):
             if self.module_button("Stacker").count() >= 2:
                 break
             if not self._slot_is_empty(column_id):
+                # Prior deck setup may leave Stage on C4/D4; clear it so a stacker fits.
+                self._clear_stage_from_expansion_column(column_id)
+            if not self._slot_is_empty(column_id):
                 continue
             before = self.module_button("Stacker").count()
             self.add_module_to_slot(column_id, _STACKER)
@@ -145,6 +148,25 @@ class OddDeckConfigurationPage(OddShell):
     def _slot_is_empty(self, slot_id: str) -> bool:
         slot = self.empty_slot(slot_id)
         return slot.count() > 0 and slot.first.is_visible()
+
+    def _clear_stage_from_expansion_column(self, column_id: str) -> None:
+        """Remove Stage fixtures until ``column_id``'s empty control is visible again.
+
+        Stage buttons are not slot-addressable via test id, so remove Stages one at a time
+        until the target ``fake*4`` control reappears. If the column stays occupied (already a
+        Stacker, etc.), leave it — the caller skips that column. ``ensure_staging_area_a4``
+        restores A4 if its Stage was removed while freeing C4/D4.
+        """
+        if self._slot_is_empty(column_id):
+            return
+        for _ in range(self.module_button("Stage").count()):
+            if self._slot_is_empty(column_id):
+                return
+            if not self._label_visible("Stage"):
+                return
+            before = self.module_button("Stage").count()
+            self.press(self.module_button("Stage").first)
+            expect(self.module_button("Stage")).to_have_count(before - 1, timeout=15_000)
 
     def ensure_staging_area_a4(self) -> str:
         """Add the deck expansion slot (staging area) on A4.
