@@ -149,7 +149,7 @@ flowchart LR
   hsDo --> temp
   skipHs --> temp
   temp{"Temperature module card present?"}
-  temp -->|yes| tempDo["Set module to 4 C"]
+  temp -->|yes| tempDo["Set module to 4 C, wait until holding at target, deactivate module"]
   temp -->|no| skipTemp["Skip temperature module"]
   tempDo --> lights
   skipTemp --> lights
@@ -158,7 +158,7 @@ flowchart LR
   lights -->|no| skipLights["Skip lights"]
 ```
 
-In words: a 96-channel pipette uses one combined card and skips the separate right-mount test. Otherwise each mount is opened only when it is present. Gripper, thermocycler, heater-shaker, and temperature module follow the same present-or-skip rule. Thermocycler closes the lid, sets lid 80 C and block 60 C, waits until both are holding at target, then deactivates the lid and the block. Heater-shaker sets 40 C, runs a test shake, and toggles the latch. Temperature module sets 4 C. Lights are clicked when the switch is on screen. Plate reader and stacker cards can be discovered in code, and their exercise does nothing.
+In words: a 96-channel pipette uses one combined card and skips the separate right-mount test. Otherwise each mount is opened only when it is present. Gripper, thermocycler, heater-shaker, and temperature module follow the same present-or-skip rule. Thermocycler closes the lid, sets lid 80 C and block 60 C, waits until both are holding at target, then deactivates the lid and the block. Heater-shaker sets 40 C, runs a test shake, and toggles the latch. Temperature module sets 4 C, waits until holding at target, then deactivates the module. Lights are clicked when the switch is on screen. Plate reader and stacker cards can be discovered in code, and their exercise does nothing.
 
 ## Deck Configuration and Run History
 

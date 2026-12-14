@@ -18,7 +18,7 @@ pytest_runtest_logstart = make_suite_logstart("device_cards")
 
 
 @pytest.fixture(scope="session")
-def device_cards(
+def _device_cards_session(
     run_local_app: Page,
     robot_name: str,
     device_details_tabs: bool,
@@ -41,3 +41,23 @@ def device_cards(
     helper.print_module_inventory()
     log_done("Module inventory printed")
     yield helper
+
+
+@pytest.fixture
+def device_cards(
+    _device_cards_session: DeviceCardsPage,
+    run_local_app: Page,
+    robot_name: str,
+    device_details_tabs: bool,
+) -> DeviceCardsPage:
+    """Return the shared helper, switching back to the Hardware tab if another test navigated away."""
+    devices = DevicesPage(run_local_app, robot_name=robot_name)
+    if device_details_tabs and not devices.robot_hardware_url.search(run_local_app.url):
+        log_step(f"Return to Hardware tab for '{robot_name}'")
+        devices.open_hardware(use_tabs=True)
+        dismiss_blocking_ui(run_local_app)
+        try:
+            _device_cards_session.wait_for_module_cards()
+        except TimeoutError:
+            pass
+    return _device_cards_session

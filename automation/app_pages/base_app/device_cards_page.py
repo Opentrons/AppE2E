@@ -190,24 +190,29 @@ class ThermocyclerCard(ModuleCard):
         if not self.page_object._begin_module_exercise(self.spec, self.serial_prefix):
             return
         self.close_lid()
-        if not self.set_lid_temperature():
-            print("  Skipping lid temperature — menu item not found.")
-            self.page_object._dismiss_blocking_overlays()
-            return
-        print("  set lid temperature to 80")
-        if not self.set_block_temperature():
-            print("  Skipping block temperature — menu item not found.")
-            self.page_object._dismiss_blocking_overlays()
-            return
-        print("  set block temperature to 60")
-        print("  waiting until lid and block are holding at target")
-        self.wait_until_holding_at_target()
-        if not self.deactivate("Deactivate lid"):
-            print("  Skipping deactivate lid — menu item not found.")
-            return
-        if not self.deactivate("Deactivate block"):
-            print("  Skipping deactivate block — menu item not found.")
-            return
+        lid_heated = False
+        block_heated = False
+        try:
+            if not self.set_lid_temperature():
+                print("  Skipping lid temperature — menu item not found.")
+                self.page_object._dismiss_blocking_overlays()
+                return
+            lid_heated = True
+            print("  set lid temperature to 80")
+            if not self.set_block_temperature():
+                print("  Skipping block temperature — menu item not found.")
+                self.page_object._dismiss_blocking_overlays()
+                return
+            block_heated = True
+            print("  set block temperature to 60")
+            print("  waiting until lid and block are holding at target")
+            self.wait_until_holding_at_target()
+        finally:
+            # Always shut heated targets off, including early exits after lid-only set.
+            if lid_heated and not self.deactivate("Deactivate lid"):
+                print("  Skipping deactivate lid — menu item not found.")
+            if block_heated and not self.deactivate("Deactivate block"):
+                print("  Skipping deactivate block — menu item not found.")
 
 
 class HeaterShakerCard(ModuleCard):
@@ -245,6 +250,10 @@ class HeaterShakerCard(ModuleCard):
 
 
 class TemperatureModuleCard(ModuleCard):
+    # Cool to 4 °C on hardware, then shut the module off.
+    HOLDING_TIMEOUT_MS = 180_000
+    HOLDING_AT_TARGET = re.compile(r"holding at target", re.IGNORECASE)
+
     def set_temperature(self, celsius: str = "4") -> bool:
         if not self.page_object._open_module_temp_slideout(
             self.serial_prefix,
@@ -258,6 +267,26 @@ class TemperatureModuleCard(ModuleCard):
         self.page_object._dismiss_blocking_overlays()
         return True
 
+    def wait_until_holding_at_target(self) -> None:
+        """Wait until the module status chip reads holding at target."""
+        card = self.page_object._module_card(self.serial_prefix).first
+        expect(card.get_by_test_id("temp_module_data")).to_contain_text(
+            self.HOLDING_AT_TARGET,
+            timeout=self.HOLDING_TIMEOUT_MS,
+        )
+
+    def deactivate(self) -> bool:
+        """Click Deactivate module in the overflow menu."""
+        if not self.page_object._open_module_overflow(self.serial_prefix):
+            return False
+        clicked = self.page_object._click_module_menu_button(
+            self.serial_prefix, "Deactivate module"
+        )
+        if clicked:
+            print("  deactivate module")
+        self.page_object._dismiss_blocking_overlays()
+        return clicked
+
     def exercise(self) -> None:
         if not self.page_object._begin_module_exercise(self.spec, self.serial_prefix):
             return
@@ -266,6 +295,11 @@ class TemperatureModuleCard(ModuleCard):
             self.page_object._dismiss_blocking_overlays()
             return
         print("  set module temperature to 4")
+        print("  waiting until module is holding at target")
+        self.wait_until_holding_at_target()
+        if not self.deactivate():
+            print("  Skipping deactivate module — menu item not found.")
+            return
 
 
 class PlateReaderCard(ModuleCard):
@@ -832,9 +866,12 @@ class DeviceCardsPage(AppBasePage):
         version_locator = self.page.get_by_test_id(re.compile(rf"^alert_item_version_{re.escape(module_model)}$"))
         firmware = None
         if version_locator.count() > 0:
-            version_text = version_locator.first.locator("p")
-            if version_text.count() > 0:
-                firmware = version_text.inner_text().strip()
+            # AboutModuleSlideout renders caption ("Current Version") then value as sibling <p>s.
+            paragraphs = version_locator.first.locator("p")
+            if paragraphs.count() >= 2:
+                firmware = paragraphs.nth(1).inner_text().strip()
+            elif paragraphs.count() == 1:
+                firmware = paragraphs.first.inner_text().strip()
         return serial, firmware
 
     def _close_module_about(self) -> None:

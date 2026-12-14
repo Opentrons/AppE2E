@@ -20,7 +20,8 @@ PYTEST_HEADED := $(if $(HEADED),HEADED=1,)
 	ui test-ui catalog \
 	test-odd test-odd-headed \
 	playwriting \
-	troubleshoot
+	troubleshoot \
+	timing-approve
 
 # Robot Settings plan: open robot detail first, then settings (one Electron session).
 ROBOT_SETTINGS_PATH := \
@@ -172,4 +173,12 @@ _app-report-banner:
 	@echo "Videos: test-results/latest/videos/ (headed runs; app_suite.mp4 stitches all tests)"
 	@echo "Traces: test-results/latest/traces/"
 	@echo "Dated runs: test-results/YYYY-MM/YYYY-MM-DD/"
+	@echo "Timings: .timings/last/app.json (vs golden .timings/baselines/app.json)"
 	@echo "---------------------------------------------------------"
+
+# Promote last-run timings → committed golden baseline (keeps app_release).
+# Default workflow: every run compares to .timings/baselines/; only refresh after a good run.
+# TIMING_SUITE=app (default). Example: make timing-approve TIMING_SUITE=calibration
+timing-approve:
+	uv run python -c "from automation.app_helpers.timing_benchmark import approve_last_as_baseline; \
+approve_last_as_baseline(suite='$(or $(TIMING_SUITE),app)')"
